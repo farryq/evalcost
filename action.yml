@@ -1,0 +1,49 @@
+name: "evalcost — LLM Eval Cost Gate"
+description: "Analyze JSONL eval run costs, cost-per-pass ($/pass), cache hit %, P95 latency & baseline regressions in CI."
+author: "farryq"
+branding:
+  icon: "dollar-sign"
+  color: "green"
+
+inputs:
+  file:
+    description: "Path to eval results JSONL file"
+    required: true
+  baseline:
+    description: "Optional baseline eval results JSONL file for regression diff"
+    required: false
+    default: ""
+  max-cost-usd:
+    description: "Fail if total eval cost exceeds this USD amount"
+    required: false
+    default: ""
+  max-cost-per-pass:
+    description: "Fail if cost per passing eval exceeds this USD amount"
+    required: false
+    default: ""
+  max-increase-pct:
+    description: "Fail if total cost increases more than this % vs baseline"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Analyze LLM eval cost
+      shell: bash
+      run: |
+        ARGS=("${{ inputs.file }}")
+        if [ -n "${{ inputs.baseline }}" ]; then
+          ARGS+=(--baseline "${{ inputs.baseline }}")
+        fi
+        if [ -n "${{ inputs.max-cost-usd }}" ]; then
+          ARGS+=(--max-cost-usd "${{ inputs.max-cost-usd }}")
+        fi
+        if [ -n "${{ inputs.max-cost-per-pass }}" ]; then
+          ARGS+=(--max-cost-per-pass "${{ inputs.max-cost-per-pass }}")
+        fi
+        if [ -n "${{ inputs.max-increase-pct }}" ]; then
+          ARGS+=(--max-increase-pct "${{ inputs.max-increase-pct }}")
+        fi
+        npx -y @farryq/evalcost "${ARGS[@]}" --format markdown >> "$GITHUB_STEP_SUMMARY" || true
+        npx -y @farryq/evalcost "${ARGS[@]}" --ci
